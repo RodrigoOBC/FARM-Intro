@@ -108,7 +108,20 @@ Click **Open in GitHub Codespaces** above — MongoDB Atlas Local starts automat
 Full interactive docs: `http://localhost:8000/docs`; OpenAPI schema:
 `http://localhost:8000/openapi.json`. The Swagger UI documents request fields,
 examples, responses, and errors for each endpoint. Tasks use `_id`, `name`, optional
-`description`, and `completed`; the list endpoint returns at most 100 tasks without a guaranteed order.
+`description`, `status`, `priority`, `tags`, `due_date`, and `completed`; tags are optional, normalized to lowercase, and limited to five unique values of 2–30 characters. `due_date` uses `YYYY-MM-DD`, accepts today, and returns calculated `is_overdue` without persisting it. The list endpoint returns at most 100 tasks without a guaranteed order.
+
+The list endpoint supports `status`, `priority`, `tag`, `search`, and `overdue` query filters. Filters combine with AND. `search` performs case-insensitive partial matching against title and description. Invalid enum or boolean values return HTTP 422; no matches return HTTP 200 with `[]`.
+
+List responses use `{items, pagination}`. Pagination defaults to `page=1` and
+`limit=10`; `limit` accepts 1–100. Use `sort_by=title|priority|due_date|created_at`
+and `sort_order=asc|desc`. Default ordering is `created_at` descending. Filters
+and ordering run before pagination. Legacy tasks without `created_at` receive the
+UTC migration timestamp recorded when the API starts.
+
+Errors use `{code, message, details}`. Validation errors return `422` with field,
+message, and type in `details`. Missing resources return `404`; malformed task
+identifiers return `400`; business conflicts return `409`; unexpected failures
+return generic `500` responses without internal details.
 
 On creation `name` is required; on partial updates it may be omitted, but cannot
 be null. Names are trimmed and must contain 3–100 characters. Descriptions are
