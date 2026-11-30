@@ -112,6 +112,13 @@ def test_openapi_documents_every_endpoint(api):
     assert task["properties"]["_id"]["description"]
     assert "_id" in task["example"]
     assert "required" not in models["UpdateTaskModel"]
+    for model in (task, models["UpdateTaskModel"]):
+        assert model["additionalProperties"] is False
+        assert model["properties"]["name"]["minLength"] == 3
+        assert model["properties"]["name"]["maxLength"] == 100
+        description_types = model["properties"]["description"]["anyOf"]
+        assert any(item.get("maxLength") == 500 for item in description_types)
+    assert "description" in task_response["schema"]["properties"]
 
 
 def test_create_list_and_update_match_documentation(api):
@@ -125,7 +132,7 @@ def test_create_list_and_update_match_documentation(api):
     assert client.get(f"/task/{task['_id']}").json() == task
     assert client.get("/task/").json() == [task]
 
-    updated = client.put(f"/task/{task['_id']}", json={"completed": True, "name": None})
+    updated = client.put(f"/task/{task['_id']}", json={"completed": True})
     assert updated.status_code == 200
     assert updated.json() == {**task, "completed": True}
     assert client.put(f"/task/{task['_id']}", json={}).json() == updated.json()
@@ -160,3 +167,78 @@ def test_errors_and_known_delete_issue(api):
     # Current behavior: deletion succeeds, but JSONResponse is constructed incorrectly.
     assert client.delete("/task/to-delete").status_code == 500
     assert client.get("/task/to-delete").status_code == 404
+
+
+@pytest.mark.parametrize("name", [None, "", " \t\n ", "ab", "  ab  ", "a" * 101])
+def test_invalid_create_title_is_not_persisted(api, name):
+    client, tasks = api
+    payload = {} if name is None else {"name": name}
+    assert client.post("/task/", json=payload).status_code == 422
+    assert tasks.documents == {}
+    assert client.post("/task/", json={"name": None}).status_code == 422
+
+
+@pytest.mark.parametrize("name", ["", "   ", "ab", "x" * 101, None])
+def test_invalid_update_title_preserves_original(api, name):
+    client, tasks = api
+    original = client.post("/task/", json={"_id": "task", "name": "Original"}).json()
+    response = client.put("/task/task", json={"name": name, "completed": True})
+    assert response.status_code == 422
+    assert tasks.documents["task"] == original
+
+
+@pytest.mark.parametrize(
+    "name", ["abc", "x" * 100, "  abc  ", " 😀😀😀 ", "x" * 100 + "  "]
+)
+def test_valid_title_boundaries_on_create_and_update(api, name):
+    client, _ = api
+    created = client.post("/task/", json={"name": name, "description": "d" * 500})
+    assert created.status_code == 201
+    assert created.json()["name"] == name.strip()
+    assert len(created.json()["description"]) == 500
+    updated = client.put(
+        f"/task/{created.json()['_id']}", json={"name": name, "description": "e" * 500}
+    )
+    assert updated.status_code == 200
+    assert updated.json()["name"] == name.strip()
+    assert updated.json()["description"] == "e" * 500
+
+
+@pytest.mark.parametrize(
+    "payload", [{"description": "x" * 501}, {"unknown": True}, {"_id": "replacement"}]
+)
+def test_invalid_updates_leave_original_unchanged(api, payload):
+    client, tasks = api
+    original = client.post(
+        "/task/", json={"_id": "task", "name": "Original", "description": "Keep"}
+    ).json()
+    assert (
+        client.put("/task/task", json={**payload, "completed": True}).status_code == 422
+    )
+    assert tasks.documents["task"] == original
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [{"name": "Valid", "description": "x" * 501}, {"name": "Valid", "unknown": True}],
+)
+def test_invalid_creation_does_not_persist(api, payload):
+    client, tasks = api
+    assert client.post("/task/", json=payload).status_code == 422
+    assert not tasks.documents
+
+
+def test_partial_update_and_legacy_description(api):
+    client, tasks = api
+    tasks.documents["legacy"] = {
+        "_id": "legacy",
+        "name": "Old task",
+        "completed": False,
+    }
+    assert client.get("/task/legacy").json() == tasks.documents["legacy"]
+    assert client.put(
+        "/task/legacy", json={"completed": True, "description": None}
+    ).json() == {"_id": "legacy", "name": "Old task", "completed": True}
+    assert (
+        client.put("/task/legacy", json={"description": ""}).json()["description"] == ""
+    )

@@ -18,7 +18,17 @@ TASK_SCHEMA = {
     "required": ["_id", "name", "completed"],
     "properties": {
         "_id": {"type": "string", "description": "Identificador da tarefa."},
-        "name": {"type": "string", "description": "Nome da tarefa."},
+        "name": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 100,
+            "description": "Título da tarefa, sem espaços externos.",
+        },
+        "description": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Descrição opcional; pode estar ausente em tarefas existentes.",
+        },
         "completed": {"type": "boolean", "description": "Estado de conclusão."},
     },
 }
@@ -86,7 +96,9 @@ TaskId = Annotated[
     status_code=status.HTTP_201_CREATED,
     summary="Criar uma tarefa",
     description=(
-        "Cria uma tarefa com `name` obrigatório. `completed` é opcional e assume "
+        "Cria uma tarefa com `name` obrigatório (3 a 100 caracteres após remover espaços externos). "
+        "`description` é opcional e aceita até 500 caracteres. Campos desconhecidos são rejeitados. "
+        "`completed` é opcional e assume "
         "`false`. `_id` é opcional: se omitido, um UUID v4 é gerado; também é "
         "possível enviar uma string própria em `_id` ou `id`, sem validação do "
         "formato UUID. Um identificador duplicado pode causar erro do servidor."
@@ -119,7 +131,7 @@ async def create_task(
         },
     ),
 ):
-    task = jsonable_encoder(task)
+    task = jsonable_encoder(task, exclude_none=True)
     new_task = await request.app.mongodb["tasks"].insert_one(task)
     created_task = await request.app.mongodb["tasks"].find_one(
         {"_id": new_task.inserted_id}
@@ -174,8 +186,11 @@ async def show_task(id: TaskId, request: Request):
     "/{id}",
     summary="Atualizar uma tarefa",
     description=(
-        "Atualiza parcialmente `name` e/ou `completed`. Campos omitidos ou com "
-        "valor `null` são ignorados. Um objeto vazio ou sem alterações retorna "
+        "Atualiza parcialmente `name`, `description` e/ou `completed`. O título informado "
+        "deve ter 3 a 100 caracteres após remover espaços externos e não pode ser null; "
+        "a descrição pode ter até 500 caracteres. Campos desconhecidos são rejeitados. "
+        "Campos omitidos e valores null de `description` ou `completed` são ignorados. "
+        "Um objeto vazio ou sem alterações retorna "
         "a tarefa existente; não é possível alterar o identificador por esta rota."
     ),
     responses={
@@ -202,7 +217,7 @@ async def update_task(
         },
     ),
 ):
-    task = {k: v for k, v in task.dict().items() if v is not None}
+    task = task.model_dump(exclude_unset=True, exclude_none=True)
 
     if len(task) >= 1:
         update_result = await request.app.mongodb["tasks"].update_one(

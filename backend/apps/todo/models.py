@@ -1,12 +1,18 @@
-from typing import Optional
+from typing import Annotated, Optional
 import uuid
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 from pydantic import ConfigDict
+
+TaskName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=3, max_length=100)
+]
+TaskDescription = Annotated[str, StringConstraints(max_length=500)]
 
 
 class TaskModel(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
+        extra="forbid",
         json_schema_extra={
             "example": {
                 "_id": "9e46475a-2ea8-4fdc-a97f-bfd57e9df932",
@@ -25,8 +31,13 @@ class TaskModel(BaseModel):
         ),
         examples=["9e46475a-2ea8-4fdc-a97f-bfd57e9df932"],
     )
-    name: str = Field(
-        ..., description="Nome da tarefa.", examples=["Comprar alimentos"]
+    name: TaskName = Field(
+        ...,
+        description="Título obrigatório, com 3 a 100 caracteres após remover espaços externos.",
+        examples=["Comprar alimentos"],
+    )
+    description: Optional[TaskDescription] = Field(
+        default=None, description="Descrição opcional, com no máximo 500 caracteres."
     )
     completed: bool = Field(
         default=False,
@@ -36,18 +47,24 @@ class TaskModel(BaseModel):
 
 class UpdateTaskModel(BaseModel):
     model_config = ConfigDict(
+        extra="forbid",
         json_schema_extra={
             "example": {
                 "name": "Comprar alimentos",
                 "completed": True,
             }
-        }
+        },
     )
 
-    name: Optional[str] = Field(
+    # A missing field keeps its default; an explicitly supplied null is invalid.
+    name: TaskName = Field(
         default=None,
-        description="Novo nome; se omitido ou null, permanece inalterado.",
+        description="Novo título: 3 a 100 caracteres após remover espaços externos. Pode ser omitido, mas não aceita null.",
         examples=["Comprar alimentos"],
+    )
+    description: Optional[TaskDescription] = Field(
+        default=None,
+        description="Nova descrição, com no máximo 500 caracteres; se omitida ou null, permanece inalterada.",
     )
     completed: Optional[bool] = Field(
         default=None,
