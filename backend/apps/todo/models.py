@@ -17,6 +17,7 @@ class TaskModel(BaseModel):
             "example": {
                 "_id": "9e46475a-2ea8-4fdc-a97f-bfd57e9df932",
                 "name": "Comprar alimentos",
+                "description": "Comprar leite, pão e frutas.",
                 "completed": False,
             }
         },
@@ -37,7 +38,9 @@ class TaskModel(BaseModel):
         examples=["Comprar alimentos"],
     )
     description: Optional[TaskDescription] = Field(
-        default=None, description="Descrição opcional, com no máximo 500 caracteres."
+        default=None,
+        description="Descrição opcional, com no máximo 500 caracteres.",
+        examples=["Comprar leite, pão e frutas."],
     )
     completed: bool = Field(
         default=False,
@@ -51,6 +54,7 @@ class UpdateTaskModel(BaseModel):
         json_schema_extra={
             "example": {
                 "name": "Comprar alimentos",
+                "description": "Comprar leite, pão e frutas.",
                 "completed": True,
             }
         },
@@ -65,6 +69,7 @@ class UpdateTaskModel(BaseModel):
     description: Optional[TaskDescription] = Field(
         default=None,
         description="Nova descrição, com no máximo 500 caracteres; se omitida ou null, permanece inalterada.",
+        examples=["Comprar leite, pão e frutas."],
     )
     completed: Optional[bool] = Field(
         default=None,

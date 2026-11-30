@@ -94,10 +94,14 @@ def test_openapi_documents_every_endpoint(api):
     assert "200" not in create["responses"]
     assert create["requestBody"]["content"]["application/json"]["examples"]["gerar_id"][
         "value"
-    ] == {"name": "Comprar alimentos"}
+    ] == {
+        "name": "Comprar alimentos",
+        "description": "Comprar leite, pão e frutas.",
+    }
     task_response = create["responses"]["201"]["content"]["application/json"]
     assert set(task_response["schema"]["required"]) == {"_id", "name", "completed"}
     assert "_id" in task_response["example"]
+    assert task_response["example"]["description"] == "Comprar leite, pão e frutas."
     listing = paths["/task/"]["get"]["responses"]["200"]["content"]["application/json"]
     assert listing["schema"]["type"] == "array"
     assert listing["examples"]["vazia"]["value"] == []
@@ -110,8 +114,14 @@ def test_openapi_documents_every_endpoint(api):
     assert task["required"] == ["name"]
     assert task["properties"]["completed"]["default"] is False
     assert task["properties"]["_id"]["description"]
+    assert task["properties"]["description"]["description"]
     assert "_id" in task["example"]
+    assert task["example"]["description"] == "Comprar leite, pão e frutas."
     assert "required" not in models["UpdateTaskModel"]
+    assert (
+        models["UpdateTaskModel"]["example"]["description"]
+        == "Comprar leite, pão e frutas."
+    )
     for model in (task, models["UpdateTaskModel"]):
         assert model["additionalProperties"] is False
         assert model["properties"]["name"]["minLength"] == 3

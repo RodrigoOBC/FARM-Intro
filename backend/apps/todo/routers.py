@@ -11,6 +11,7 @@ router = APIRouter()
 TASK_EXAMPLE = {
     "_id": "9e46475a-2ea8-4fdc-a97f-bfd57e9df932",
     "name": "Comprar alimentos",
+    "description": "Comprar leite, pão e frutas.",
     "completed": False,
 }
 TASK_SCHEMA = {
@@ -125,7 +126,10 @@ async def create_task(
         openapi_examples={
             "gerar_id": {
                 "summary": "Gerar identificador automaticamente",
-                "value": {"name": "Comprar alimentos"},
+                "value": {
+                    "name": "Comprar alimentos",
+                    "description": "Comprar leite, pão e frutas.",
+                },
             },
             "informar_id": {"summary": "Informar identificador", "value": TASK_EXAMPLE},
         },
@@ -212,7 +216,13 @@ async def update_task(
     task: UpdateTaskModel = Body(
         ...,
         openapi_examples={
-            "concluir": {"summary": "Concluir tarefa", "value": {"completed": True}},
+            "concluir": {
+                "summary": "Concluir tarefa e atualizar descrição",
+                "value": {
+                    "description": "Itens comprados.",
+                    "completed": True,
+                },
+            },
             "sem_alteracoes": {"summary": "Manter tarefa inalterada", "value": {}},
         },
     ),
